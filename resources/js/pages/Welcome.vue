@@ -6,150 +6,13 @@ const isScrolled = ref(false);
 const mobileMenuOpen = ref(false);
 
 const cars = ref([
-    { id: 1, name: 'ROX - 01', largeName: 'R O X - 01', profileImage: '/assets/cars/car-select-images/ROX-01-gray.png', angledImage: '/assets/cars/active-car-images/ROX-01.png', wheel: '/assets/cars/wheels/wheel (1).png' },
-    { id: 2, name: 'ROX ADAMAS', largeName: 'R O X   A D A M A S', profileImage: '/assets/cars/car-select-images/ROX-01-gray.png', angledImage: '/assets/cars/active-car-images/ROX-01.png', wheel: '/assets/cars/wheels/wheel (1).png' },
+    { id: 1, name: 'ROX - 01', largeName: 'R O X - 01', profileImage: '/assets/cars/car-select-images/ROX-01-gray.png', angledImage: '/assets/cars/active-car-images/ROX-01.png', wheel: '/assets/cars/wheels/gray-wheel.png' },
+    { id: 2, name: 'ROX ADAMAS', largeName: 'R O X   A D A M A S', profileImage: '/assets/cars/car-select-images/ROX-01-gray.png', angledImage: '/assets/cars/active-car-images/ROX-01.png', wheel: '/assets/cars/wheels/black-wheel.png' },
 ]);
 const activeCarIndex = ref(0);
 const transitionName = ref('slide-left');
 
-// --- 3D Drift Animation Variables ---
-// NOTE: Adjust these angles if your image sequence differs
 
-
-const driftAngle = ref(20); // Default to parked (front-left)
-const driftX = ref(0);
-const driftScale = ref(1);
-const driftBlur = ref(0);
-interface SandParticle {
-    id: number;
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    size: number;
-    opacity: number;
-    life: number;
-    rotation: number;
-}
-
-const sandParticles = ref<SandParticle[]>([]);
-let animationFrameId: number | null = null;
-
-const currentDriftImage = computed(() => {
-    let normalizedAngle = Math.round(driftAngle.value / 20) * 20;
-    normalizedAngle = ((normalizedAngle % 360) + 360) % 360;
-    return `/assets/cars/active-car-images/all-car-angls/${normalizedAngle}.png`;
-});
-
-// Particle system math
-const spawnSandParticle = (direction: number) => {
-    sandParticles.value.push({
-        id: Date.now() + Math.random(),
-        x: 50 + (Math.random() - 0.5) * 40, 
-        y: 85 + Math.random() * 15, 
-        vx: direction * (Math.random() * 0.8 + 0.2), 
-        vy: -(Math.random() * 0.5 + 0.2), 
-        size: Math.random() * 60 + 40,
-        opacity: Math.random() * 0.6 + 0.3,
-        life: 1.0,
-        rotation: Math.random() * 360
-    });
-};
-
-const updateSandParticles = () => {
-    for (let i = sandParticles.value.length - 1; i >= 0; i--) {
-        const p = sandParticles.value[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.opacity -= 0.015;
-        p.size += 1.5;
-        p.rotation += 1;
-        p.life -= 0.015;
-        if (p.life <= 0 || p.opacity <= 0) {
-            sandParticles.value.splice(i, 1);
-        }
-    }
-};
-
-// Transition Hooks
-const beforeEnter = (el: any) => {
-    const direction = transitionName.value === 'slide-left' ? 1 : -1;
-    driftX.value = direction * 50; 
-    
-    // Determine angles based on entry direction
-    // If sliding left (direction=1), enter facing left (120)
-    // If sliding right (direction=-1), enter facing right (240)
-    const entryStartAngle = direction === 1 ? 120 : 240; 
-    
-    driftAngle.value = entryStartAngle; 
-    driftScale.value = 0.85;
-    driftBlur.value = 5; // Start with motion blur
-    sandParticles.value = [];
-    el.style.opacity = '0';
-    el.style.transform = `translateX(${driftX.value}%) scale(${driftScale.value})`;
-};
-
-const enter = (el: any, done: () => void) => {
-    el.style.opacity = '1';
-    const direction = transitionName.value === 'slide-left' ? 1 : -1;
-    
-    const entryStartAngle = direction === 1 ? 120 : 300;
-    const targetParkedAngle = direction === 1 ? 20 : 380;
-    
-    let startTime: number | null = null;
-    const duration = 1200; // Adjusted for snappy physical stop without bounce
-
-    if (animationFrameId) cancelAnimationFrame(animationFrameId);
-
-    const animate = (timestamp: number) => {
-        if (!startTime) startTime = timestamp;
-        const progress = Math.min((timestamp - startTime) / duration, 1);
-        
-        // Custom easeOutQuart for a very smooth, fast physical stop without ANY backwards bounce
-        const ease = 1 - Math.pow(1 - progress, 4);
-        
-        // Apply unified easing to all physical properties
-        driftX.value = (direction * 50) * (1 - ease);
-        driftScale.value = 0.85 + (0.2 * ease);
-        driftAngle.value = entryStartAngle + (targetParkedAngle - entryStartAngle) * ease;
-
-        // Motion blur fades out smoothly without overshoot
-        const blurEase = 1 - Math.pow(1 - progress, 5);
-        driftBlur.value = 5 * (1 - blurEase);
-
-        // Spawn Sand particles during the fast slide phase
-        if (progress > 0.1 && progress < 0.5 && Math.random() > 0.3) {
-            spawnSandParticle(direction);
-        }
-        
-        updateSandParticles();
-        el.style.transform = `translateX(${driftX.value}%) scale(${driftScale.value})`;
-
-        if (progress < 1) {
-            animationFrameId = requestAnimationFrame(animate);
-        } else {
-            const fadeOutSand = () => {
-                if (sandParticles.value.length > 0) {
-                    updateSandParticles();
-                    animationFrameId = requestAnimationFrame(fadeOutSand);
-                } else {
-                    done();
-                }
-            };
-            animationFrameId = requestAnimationFrame(fadeOutSand);
-        }
-    };
-    
-    animationFrameId = requestAnimationFrame(animate);
-};
-
-const leave = (el: any, done: () => void) => {
-    const direction = transitionName.value === 'slide-left' ? -1 : 1;
-    el.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
-    el.style.transform = `translateX(${direction * 50}%) scale(0.85)`;
-    el.style.opacity = '0';
-    setTimeout(done, 600);
-};
 
 const nextCar = () => {
     transitionName.value = 'slide-left';
@@ -171,12 +34,6 @@ const selectCar = (index: number) => {
 };
 
 onMounted(() => {
-    // Preload car angles 0 to 360 to avoid flickering
-    for (let i = 0; i <= 360; i += 20) {
-        const img = new Image();
-        img.src = `/assets/cars/active-car-images/all-car-angls/${i}.png`;
-    }
-
     window.addEventListener('scroll', () => {
         isScrolled.value = window.scrollY > 50;
     });
@@ -304,10 +161,7 @@ onMounted(() => {
                 <!-- Main Media -->
                 <div class="w-full max-w-[610px] flex items-center justify-center relative overflow-hidden group min-h-[350px]">
                     <transition 
-                        @before-enter="beforeEnter"
-                        @enter="enter"
-                        @leave="leave"
-                        :css="false"
+                        :name="transitionName"
                         mode="out-in"
                     >
                         <template v-if="cars[activeCarIndex].video">
@@ -315,25 +169,12 @@ onMounted(() => {
                         </template>
                         <template v-else>
                             <div :key="`car-${activeCarIndex}`" class="relative w-full flex items-end justify-center h-full">
-                                <!-- Sand Particles Layer -->
-                                <div class="absolute inset-0 z-0 pointer-events-none overflow-visible">
-                                    <div v-for="p in sandParticles" :key="p.id"
-                                         class="absolute rounded-full pointer-events-none blur-md"
-                                         :style="{
-                                             left: `${p.x}%`,
-                                             top: `${p.y}%`,
-                                             width: `${p.size}px`,
-                                             height: `${p.size}px`,
-                                             opacity: p.opacity,
-                                             transform: `translate(-50%, -50%) rotate(${p.rotation}deg)`,
-                                             background: 'radial-gradient(circle, rgba(217,184,102,0.6) 0%, rgba(180,140,80,0.3) 40%, rgba(0,0,0,0) 70%)'
-                                         }">
-                                    </div>
-                                </div>
-
-                                <!-- 3D Drift Car Image -->
-                                <div class="relative z-10 w-full flex justify-center">
-                                    <img :src="currentDriftImage" class="w-[105%] h-auto drop-shadow-2xl" alt="ROX Car" />
+                                <div class="relative w-full flex justify-center">
+                                    <!-- Car Body -->
+                                    <img :src="cars[activeCarIndex].profileImage" class="car-body w-[100%] h-auto drop-shadow-2xl transform scale-x-[-1]" alt="ROX Car" />
+                                    <!-- Tires rolling -->
+                                    <img :src="cars[activeCarIndex].wheel" class="wheel-img absolute z-20 w-[16%] h-[16%] object-contain top-[56%] right-[18%]" />
+                                    <img :src="cars[activeCarIndex].wheel" class="wheel-img absolute z-20 w-[16%] h-[16%] object-contain top-[56%] left-[23%]" />
                                 </div>
                             </div>
                         </template>
@@ -620,5 +461,61 @@ onMounted(() => {
 .fade-enter-from,
 .fade-leave-to {
     opacity: 0;
+}
+
+/* Slide Left Transition */
+.slide-left-enter-active {
+    transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.8s ease-out;
+}
+.slide-left-leave-active {
+    transition: transform 0.6s ease-in, opacity 0.6s ease-in;
+}
+.slide-left-enter-from {
+    transform: translateX(100%);
+    opacity: 0;
+}
+.slide-left-leave-to {
+    transform: translateX(-100%);
+    opacity: 0;
+}
+
+/* Slide Right Transition */
+.slide-right-enter-active {
+    transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.8s ease-out;
+}
+.slide-right-leave-active {
+    transition: transform 0.6s ease-in, opacity 0.6s ease-in;
+}
+.slide-right-enter-from {
+    transform: translateX(-100%);
+    opacity: 0;
+}
+.slide-right-leave-to {
+    transform: translateX(100%);
+    opacity: 0;
+}
+
+/* Wheel Spin Animations (Only active during transition) */
+@keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+}
+@keyframes spin-slow-reverse {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.slide-left-enter-active .wheel-img {
+    animation: spin-slow 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.slide-left-leave-active .wheel-img {
+    animation: spin-slow 0.6s ease-in forwards;
+}
+
+.slide-right-enter-active .wheel-img {
+    animation: spin-slow-reverse 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.slide-right-leave-active .wheel-img {
+    animation: spin-slow-reverse 0.6s ease-in forwards;
 }
 </style>

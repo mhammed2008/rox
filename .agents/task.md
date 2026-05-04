@@ -1,0 +1,6 @@
+- [x] Fix left button animation (`prevCar()`) by restoring `entryStartAngle` to `240` and ensuring correct rotation to `380`.
+- [x] Add `wheelCalibrationData` state and `showWheelDebug` toggle.
+- [x] Implement mathematical interpolation for `currentWheelStyles` based on `driftAngle`.
+- [x] Add absolute positioned `<img>` tags for wheels inside the car's container.
+- [x] Build the Debug Calibration panel with sliders and "Copy JSON" button.
+- [x] Verify functionality via `npm run build` and checking the UI.
