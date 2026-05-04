@@ -14,11 +14,9 @@ const transitionName = ref('slide-left');
 
 // --- 3D Drift Animation Variables ---
 // NOTE: Adjust these angles if your image sequence differs
-const startAngle = 100;      // Starting angle (profile view)
-const overshootAngle = -20; // Over-rotation during drift peak
-const parkedAngle = 0;      // Final parked angle
 
-const driftAngle = ref(parkedAngle); // Default to parked
+
+const driftAngle = ref(20); // Default to parked (front-left)
 const driftX = ref(0);
 const driftScale = ref(1);
 const driftBlur = ref(0);
@@ -77,7 +75,13 @@ const updateSandParticles = () => {
 const beforeEnter = (el: any) => {
     const direction = transitionName.value === 'slide-left' ? 1 : -1;
     driftX.value = direction * 50; 
-    driftAngle.value = startAngle; 
+    
+    // Determine angles based on entry direction
+    // If sliding left (direction=1), enter facing left (120)
+    // If sliding right (direction=-1), enter facing right (240)
+    const entryStartAngle = direction === 1 ? 120 : 240; 
+    
+    driftAngle.value = entryStartAngle; 
     driftScale.value = 0.85;
     driftBlur.value = 5; // Start with motion blur
     sandParticles.value = [];
@@ -89,8 +93,11 @@ const enter = (el: any, done: () => void) => {
     el.style.opacity = '1';
     const direction = transitionName.value === 'slide-left' ? 1 : -1;
     
+    const entryStartAngle = direction === 1 ? 120 : 300;
+    const targetParkedAngle = direction === 1 ? 20 : 380;
+    
     let startTime: number | null = null;
-    const duration = 1400; // Faster duration for snappier, smoother feel
+    const duration = 1200; // Adjusted for snappy physical stop without bounce
 
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
 
@@ -98,25 +105,17 @@ const enter = (el: any, done: () => void) => {
         if (!startTime) startTime = timestamp;
         const progress = Math.min((timestamp - startTime) / duration, 1);
         
-        // Quintic easing (extremely smooth tail)
-        const easeOut = 1 - Math.pow(1 - progress, 5);
+        // Custom easeOutQuart for a very smooth, fast physical stop without ANY backwards bounce
+        const ease = 1 - Math.pow(1 - progress, 4);
         
-        driftX.value = direction * 50 * (1 - easeOut);
-        driftScale.value = 0.85 + (0.15 * easeOut); 
-        
-        // Fade out motion blur rapidly
-        driftBlur.value = Math.max(0, 5 * (1 - progress * 2.5));
+        // Apply unified easing to all physical properties
+        driftX.value = (direction * 50) * (1 - ease);
+        driftScale.value = 0.85 + (0.2 * ease);
+        driftAngle.value = entryStartAngle + (targetParkedAngle - entryStartAngle) * ease;
 
-        // Slightly faster rotation at the start
-        if (progress < 0.4) {
-            const p = progress / 0.4; 
-            const easeP = 1 - Math.pow(1 - p, 3); 
-            driftAngle.value = startAngle + (overshootAngle - startAngle) * easeP;
-        } else {
-            const p = (progress - 0.4) / 0.6;
-            const easeP = 1 - Math.pow(1 - p, 3);
-            driftAngle.value = overshootAngle - (overshootAngle - parkedAngle) * easeP;
-        }
+        // Motion blur fades out smoothly without overshoot
+        const blurEase = 1 - Math.pow(1 - progress, 5);
+        driftBlur.value = 5 * (1 - blurEase);
 
         // Spawn Sand particles during the fast slide phase
         if (progress > 0.1 && progress < 0.5 && Math.random() > 0.3) {
@@ -333,7 +332,7 @@ onMounted(() => {
                                 </div>
 
                                 <!-- 3D Drift Car Image -->
-                                <div class="relative z-10 w-full flex justify-center" :style="{ filter: `blur(${driftBlur}px)` }">
+                                <div class="relative z-10 w-full flex justify-center">
                                     <img :src="currentDriftImage" class="w-[105%] h-auto drop-shadow-2xl" alt="ROX Car" />
                                 </div>
                             </div>
